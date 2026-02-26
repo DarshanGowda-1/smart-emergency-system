@@ -1,0 +1,215 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Alert #{{ alert.id }} - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="alert-detail-container">
+    <div class="alert-header">
+        <h2>{{ alert.title }}</h2>
+        <div class="alert-meta">
+            <span class="type-badge">
+                {% if alert.alert_type == 'medical' %}🏥{% elif alert.alert_type == 'fire' %}🔥{% elif alert.alert_type == 'accident' %}🚗{% elif alert.alert_type == 'crime' %}🚨{% elif alert.alert_type == 'hazmat' %}⚠️{% else %}❓{% endif %}
+                {{ alert.get_alert_type_display }}
+            </span>
+            <span id="priorityBadge" class="priority-badge priority-{{ alert.priority }}">{{ alert.get_priority_display }}</span>
+            <span id="statusBadge" class="status-badge status-{{ alert.status }}">{{ alert.get_status_display }}</span>
+        </div>
+    </div>
+
+    <div class="alert-content">
+        <div class="alert-section">
+            <h3>Description</h3>
+            <p id="alertDescription">{{ alert.description }}</p>
+        </div>
+
+        <div class="alert-details-grid">
+            <div class="detail-item">
+                <label>Location:</label>
+                <p id="alertLocation">{{ alert.location }}</p>
+            </div>
+
+            {% if alert.latitude and alert.longitude %}
+            <div class="detail-item">
+                <label>Coordinates:</label>
+                <p id="alertCoords">{{ alert.latitude }}, {{ alert.longitude }}</p>
+            </div>
+            {% else %}
+            <div class="detail-item" id="coordsWrapper" style="display:none;">
+                <label>Coordinates:</label>
+                <p id="alertCoords">—</p>
+            </div>
+            {% endif %}
+
+            {% if alert.phone_contact %}
+            <div class="detail-item">
+                <label>Phone Contact:</label>
+                <p><a href="tel:{{ alert.phone_contact }}">{{ alert.phone_contact }}</a></p>
+            </div>
+            {% endif %}
+
+            {% if alert.email_contact %}
+            <div class="detail-item">
+                <label>Email Contact:</label>
+                <p><a href="mailto:{{ alert.email_contact }}">{{ alert.email_contact }}</a></p>
+            </div>
+            {% endif %}
+
+            <div class="detail-item">
+                <label>Created:</label>
+                <p id="alertCreated">{{ alert.created_at|date:"M d, Y H:i:s" }}</p>
+            </div>
+
+            <div class="detail-item">
+                <label>Last Updated:</label>
+                <p id="alertUpdated">{{ alert.updated_at|date:"M d, Y H:i:s" }}</p>
+            </div>
+
+            {% if alert.resolved_at %}
+            <div class="detail-item">
+                <label>Resolved:</label>
+                <p>{{ alert.resolved_at|date:"M d, Y H:i:s" }}</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Assignments Section -->
+        <div class="alert-section">
+            <h3>Responder Assignments</h3>
+            {% if assignments %}
+                <table class="assignments-table">
+                    <thead>
+                        <tr>
+                            <th>Responder</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Assigned</th>
+                            <th>Contact</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assignmentsBody">
+                        {% for assignment in assignments %}
+                            <tr>
+                                <td>{{ assignment.responder.name }}</td>
+                                <td>{{ assignment.responder.get_responder_type_display }}</td>
+                                <td><span class="status-badge status-{{ assignment.status }}">{{ assignment.get_status_display }}</span></td>
+                                <td>{{ assignment.assigned_at|date:"M d, H:i" }}</td>
+                                <td>
+                                    <a href="tel:{{ assignment.responder.phone }}">{{ assignment.responder.phone }}</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                </table>
+            {% else %}
+                <p class="no-assignments">No responders assigned yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Actions -->
+        <div class="alert-actions">
+            {% if alert.status != 'resolved' %}
+                <form method="post" style="display: inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="resolved">
+                    <button type="submit" class="btn btn-success">Mark as Resolved</button>
+                </form>
+            {% endif %}
+            <a href="{% url 'emergency_app:alerts_list' %}" class="btn btn-secondary">Back to List</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+    // Poll the API for updates to this alert and update the page
+    (function() {
+        const alertId = {{ alert.id }};
+        const url = '{% url "emergency_app:api_alert_detail" alert.id %}';
+
+        const statusBadge = document.getElementById('statusBadge');
+        const priorityBadge = document.getElementById('priorityBadge');
+        const locationEl = document.getElementById('alertLocation');
+        const coordsEl = document.getElementById('alertCoords');
+        const coordsWrapper = document.getElementById('coordsWrapper');
+        const createdEl = document.getElementById('alertCreated');
+        const updatedEl = document.getElementById('alertUpdated');
+        const assignmentsBody = document.getElementById('assignmentsBody');
+        const descriptionEl = document.getElementById('alertDescription');
+
+        function updateAssignments(assignments) {
+            if (!assignmentsBody) return;
+            assignmentsBody.innerHTML = '';
+            if (!assignments || assignments.length === 0) {
+                assignmentsBody.innerHTML = '<tr><td colspan="5">No responders assigned yet.</td></tr>';
+                return;
+            }
+            assignments.forEach(a => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${a.responder_name || 'Unknown'}</td>
+                    <td>${a.responder_type || ''}</td>
+                    <td><span class="status-badge status-${a.status}">${a.status}</span></td>
+                    <td>${a.assigned_at ? new Date(a.assigned_at).toLocaleString() : ''}</td>
+                    <td>${a.phone ? `<a href="tel:${a.phone}">${a.phone}</a>` : ''}</td>
+                `;
+                assignmentsBody.appendChild(tr);
+            });
+        }
+
+        function poll() {
+            fetch(url)
+                .then(r => r.json())
+                .then(data => {
+                    if (!data) return;
+                            if (statusBadge) {
+                                statusBadge.textContent = data.status;
+                                statusBadge.className = `status-badge status-${data.status}`;
+                            }
+                            if (priorityBadge) {
+                                priorityBadge.textContent = data.priority;
+                                priorityBadge.className = `priority-badge priority-${data.priority}`;
+                            }
+                            if (locationEl) locationEl.textContent = data.location || '';
+
+                    if (data.latitude && data.longitude && coordsEl) {
+                        coordsEl.textContent = `${data.latitude}, ${data.longitude}`;
+                        if (coordsWrapper) coordsWrapper.style.display = '';
+                    }
+
+                    if (data.created_at && createdEl) createdEl.textContent = new Date(data.created_at).toLocaleString();
+                    if (data.updated_at && updatedEl) updatedEl.textContent = new Date(data.updated_at).toLocaleString();
+                    if (data.description && descriptionEl) descriptionEl.textContent = data.description;
+
+                    updateAssignments(data.assignments);
+                })
+                .catch(err => console.error('Failed to poll alert detail', err));
+        }
+
+        // initial poll and interval
+        poll();
+        setInterval(poll, 10000);
+
+        // WebSocket for instant updates to this alert
+        (function() {
+            const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            const socketUrl = wsScheme + '://' + window.location.host + '/ws/alert/' + alertId + '/';
+            try {
+                const socket = new WebSocket(socketUrl);
+                socket.onmessage = function(e) {
+                    try {
+                        const msg = JSON.parse(e.data);
+                        // When an update arrives, re-run the poll to update UI
+                        poll();
+                    } catch (err) {
+                        console.error('Invalid WS message', err);
+                    }
+                };
+                socket.onclose = function() { console.info('Alert detail WS closed - polling continues'); };
+            } catch (err) {
+                console.error('Failed to open alert detail WebSocket', err);
+            }
+        })();
+    })();
+</script>
+{% endblock %}

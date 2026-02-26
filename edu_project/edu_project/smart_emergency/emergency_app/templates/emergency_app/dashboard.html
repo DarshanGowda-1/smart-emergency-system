@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Smart Emergency</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'emergency_app/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚨 Smart Emergency Management System</h1>
+            <nav>
+                <ul>
+                    <li><a href="{% url 'emergency_app:dashboard' %}" class="active">Dashboard</a></li>
+                    <li><a href="{% url 'emergency_app:alerts_list' %}">Alerts</a></li>
+                    <li><a href="{% url 'emergency_app:create_alert' %}">Create Alert</a></li>
+                    <li><a href="{% url 'emergency_app:responders_list' %}">Responders</a></li>
+                    <li><a href="{% url 'emergency_app:statistics' %}">Statistics</a></li>
+                    <li><a href="/admin/">Admin</a></li>
+                    {% if user_logged_in %}
+                        <li class="nav-user-info">
+                            <span class="user-name">👤 {{ form_data.reporter_name }}</span>
+                            <a href="{% url 'emergency_app:logout' %}" class="btn-logout">Logout</a>
+                        </li>
+                    {% else %}
+                        <li><a href="{% url 'emergency_app:login' %}" class="btn-login-nav">Login</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </header>
+
+        <main>
+            <section class="dashboard">
+                <h2>Emergency Dashboard</h2>
+                
+                <!-- EMERGENCY BUTTON SECTION -->
+                <div class="emergency-button-section">
+                    <a href="{% url 'emergency_app:create_alert' %}" class="btn-emergency-large">
+                        🚨 REPORT EMERGENCY
+                    </a>
+                    <p class="emergency-subtitle">Click to report and select type of emergency</p>
+                </div>
+                
+                <!-- Status Overview Cards -->
+                <div class="status-overview">
+                    <div class="stat-card critical">
+                        <h3>Critical Alerts</h3>
+                        <p class="stat-number" id="criticalAlertsCount">{{ critical_alerts }}</p>
+                        <p class="stat-label">Require Immediate Action</p>
+                    </div>
+                    
+                    <div class="stat-card active">
+                        <h3>Active Alerts</h3>
+                        <p class="stat-number" id="activeAlertsCount">{{ active_alerts }}</p>
+                        <p class="stat-label">Currently Responding</p>
+                    </div>
+                    
+                    <div class="stat-card pending">
+                        <h3>Pending Alerts</h3>
+                        <p class="stat-number" id="pendingAlertsCount">{{ pending_alerts }}</p>
+                        <p class="stat-label">Awaiting Response</p>
+                    </div>
+                    
+                    <div class="stat-card resolved">
+                        <h3>Resolved Today</h3>
+                        <p class="stat-number" id="resolvedAlertsCount">{{ resolved_alerts }}</p>
+                        <p class="stat-label">Completed Incidents</p>
+                    </div>
+                </div>
+
+                <!-- System Status -->
+                <div class="system-status">
+                    <h3>System Status</h3>
+                    <div class="status-container">
+                        <div class="status-indicator {% if status == 'Active' %}active{% else %}operational{% endif %}">
+                            <span class="status-dot"></span>
+                            <span class="status-text">{{ status }}</span>
+                        </div>
+                        <p class="system-info">System is operational and monitoring for emergencies</p>
+                    </div>
+                </div>
+
+                <!-- Recent Alerts Section -->
+                <div class="alerts-section">
+                    <div class="section-header">
+                        <h3>Recent Alerts</h3>
+                        <a href="{% url 'emergency_app:alerts_list' %}" class="view-all">View All</a>
+                    </div>
+                    
+                    {% if recent_alerts %}
+                        <table class="alerts-table">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Title</th>
+                                    <th>Location</th>
+                                    <th>Priority</th>
+                                    <th>Status</th>
+                                    <th>Contact</th>
+                                    <th>Time</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentAlertsTable">
+                                {% for alert in recent_alerts %}
+                                    <tr class="alert-row priority-{{ alert.priority }} status-{{ alert.status }}" data-alert-id="{{ alert.id }}">
+                                        <td class="alert-type">
+                                            {% if alert.alert_type == 'medical' %}🏥{% elif alert.alert_type == 'fire' %}🔥{% elif alert.alert_type == 'accident' %}🚗{% elif alert.alert_type == 'crime' %}🚨{% elif alert.alert_type == 'hazmat' %}⚠️{% else %}❓{% endif %}
+                                            {{ alert.get_alert_type_display }}
+                                        </td>
+                                        <td class="alert-title">{{ alert.title }}</td>
+                                        <td class="alert-location">{{ alert.location }}</td>
+                                        <td><span class="priority-badge priority-{{ alert.priority }}">{{ alert.get_priority_display }}</span></td>
+                                        <td><span class="status-badge status-{{ alert.status }}">{{ alert.get_status_display }}</span></td>
+                                        <td class="alert-contact">
+                                            <div class="contact-info">
+                                                {% if alert.phone_contact %}
+                                                    <div><a href="tel:{{ alert.phone_contact }}" title="Call">📞 {{ alert.phone_contact }}</a></div>
+                                                {% endif %}
+                                                {% if alert.email_contact %}
+                                                    <div><a href="mailto:{{ alert.email_contact }}" title="Email">📧 {{ alert.email_contact }}</a></div>
+                                                {% endif %}
+                                                {% if not alert.phone_contact and not alert.email_contact %}
+                                                    <div>—</div>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td><small>{{ alert.created_at|date:"M d, H:i" }}</small></td>
+                                        <td><a href="{% url 'emergency_app:alert_detail' alert.pk %}" class="btn-small">Details</a></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <div class="no-alerts">
+                            <p>✓ No active emergencies at this time. System is fully operational.</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="quick-actions">
+                    <h3>Quick Actions</h3>
+                    <div class="action-buttons">
+                        <a href="{% url 'emergency_app:create_alert' %}" class="btn btn-primary">
+                            📢 Create New Alert
+                        </a>
+                        <a href="{% url 'emergency_app:responders_list' %}" class="btn btn-secondary">
+                            👥 View Responders
+                        </a>
+                        <a href="{% url 'emergency_app:statistics' %}" class="btn btn-secondary">
+                            📊 View Statistics
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 Smart Emergency Management System. All rights reserved. | Emergency Response Network v1.0</p>
+        </footer>
+    </div>
+
+    <script src="{% static 'emergency_app/script.js' %}"></script>
+    <script>
+        // Poll API for latest alerts and update dashboard
+        const recentTable = document.getElementById('recentAlertsTable');
+        const criticalCount = document.getElementById('criticalAlertsCount');
+        const activeCount = document.getElementById('activeAlertsCount');
+        const pendingCount = document.getElementById('pendingAlertsCount');
+        const resolvedCount = document.getElementById('resolvedAlertsCount');
+
+        function refreshAlerts() {
+            fetch('{% url "emergency_app:api_alerts" %}')
+                .then(r => r.json())
+                .then(list => {
+                    if (!Array.isArray(list) || list.length === 0) return;
+
+                    // compute counts
+                    let critical=0, active=0, pending=0, resolved=0;
+                    list.forEach(a => {
+                        if (a.priority === 'critical') critical++;
+                        if (a.status === 'active') active++;
+                        if (a.status === 'pending') pending++;
+                        if (a.status === 'resolved') resolved++;
+                    });
+                    if (criticalCount) criticalCount.textContent = critical;
+                    if (activeCount) activeCount.textContent = active;
+                    if (pendingCount) pendingCount.textContent = pending;
+                    if (resolvedCount) resolvedCount.textContent = resolved;
+
+                    // sort by created_at desc and take top 5
+                    list.sort((x,y) => new Date(y.created_at) - new Date(x.created_at));
+                    const recent = list.slice(0,5);
+
+                    // rebuild table
+                    if (!recentTable) return;
+                    recentTable.innerHTML = '';
+
+                    const typeEmoji = {
+                        medical: '🏥', fire: '🔥', accident: '🚗', crime: '🚨', hazmat: '⚠️', other: '❓'
+                    };
+
+                    recent.forEach(a => {
+                        const row = document.createElement('tr');
+                        row.className = `alert-row priority-${a.priority} status-${a.status}`;
+                        row.setAttribute('data-alert-id', a.id);
+
+                        const emoji = typeEmoji[a.alert_type] || '';
+                        const alertType = a.alert_type || '';
+                        const title = a.title || '';
+                        const location = a.location || '';
+                        const priority = a.priority || '';
+                        const status = a.status || '';
+                        const contact = a.phone_contact ? `<a href="tel:${a.phone_contact}">${a.phone_contact}</a>` : (a.email_contact ? `<a href="mailto:${a.email_contact}">${a.email_contact}</a>` : '—');
+                        const time = new Date(a.created_at).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+
+                        row.innerHTML = `
+                            <td class="alert-type">${emoji} ${alertType}</td>
+                            <td class="alert-title">${title}</td>
+                            <td class="alert-location">${location}</td>
+                            <td><span class="priority-badge priority-${priority}">${priority}</span></td>
+                            <td><span class="status-badge status-${status}">${status}</span></td>
+                            <td class="alert-contact">${contact}</td>
+                            <td><small>${time}</small></td>
+                            <td><a href="/alert/${a.id}/" class="btn-small">Details</a></td>
+                        `;
+
+                        recentTable.appendChild(row);
+                    });
+                })
+                .catch(err => console.error('Failed to refresh alerts', err));
+        }
+
+        // Start polling immediately and then every 10 seconds
+        refreshAlerts();
+        setInterval(refreshAlerts, 10000);
+
+        // WebSocket for instant updates (fallbacks to polling on failure)
+        (function() {
+            const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            let socket;
+            try {
+                socket = new WebSocket(wsScheme + '://' + window.location.host + '/ws/alerts/');
+                socket.onmessage = function(e) {
+                    try {
+                        const msg = JSON.parse(e.data);
+                        // Received a notification about alerts; refresh list
+                        refreshAlerts();
+                    } catch (err) {
+                        console.error('Invalid WS message', err);
+                    }
+                };
+                socket.onclose = function() { console.info('Alerts WS closed - polling continues'); };
+            } catch (err) {
+                console.error('Failed to open alerts WebSocket', err);
+            }
+        })();
+    </script>
+</body>
+</html>

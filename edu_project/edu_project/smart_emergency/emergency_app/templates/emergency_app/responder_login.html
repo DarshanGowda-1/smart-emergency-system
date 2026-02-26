@@ -1,0 +1,517 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Responder Login - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="responder-login-container">
+    <div class="login-tabs">
+        <a href="{% url 'emergency_app:login' %}" class="tab-link">🚨 Public Alert</a>
+        <a href="{% url 'emergency_app:responder_login' %}" class="tab-link active">👮 Responders</a>
+    </div>
+
+    <div class="responder-login-box">
+        <div class="login-header">
+            <h1>🚨 Emergency Response Portal</h1>
+            <h2>Responder Login</h2>
+            <p>Login with your unique responder ID to access assignments and updates</p>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" class="responder-login-form" id="responderLoginForm">
+            {% csrf_token %}
+            
+            <div class="responder-types-grid">
+                <div class="responder-type-option" data-type="ambulance">
+                    <div class="icon">🚑</div>
+                    <div class="label">Ambulance/Medical</div>
+                </div>
+                <div class="responder-type-option" data-type="fire">
+                    <div class="icon">🚒</div>
+                    <div class="label">Fire Department</div>
+                </div>
+                <div class="responder-type-option" data-type="police">
+                    <div class="icon">🚓</div>
+                    <div class="label">Police</div>
+                </div>
+                <div class="responder-type-option" data-type="hazmat">
+                    <div class="icon">⚠️</div>
+                    <div class="label">HazMat Team</div>
+                </div>
+                <div class="responder-type-option" data-type="rescue">
+                    <div class="icon">🆘</div>
+                    <div class="label">Rescue Team</div>
+                </div>
+                <div class="responder-type-option" data-type="volunteer">
+                    <div class="icon">👥</div>
+                    <div class="label">Volunteers</div>
+                </div>
+            </div>
+& .\.venv\Scripts\Activate.ps1
+cd .\smart_emergency
+python manage.py runserver 127.0.0.1:8000
+# open http://127.0.0.1:8000/alerts/ and use Ctrl+F5
+            <input type="hidden" id="responder_type" name="responder_type" value="">
+
+            <div class="form-group">
+                <label for="badge_number">Badge Number / ID *
+                    {% if errors.badge_number %}<span class="error-text">{{ errors.badge_number }}</span>{% endif %}
+                </label>
+                <input type="text" id="badge_number" name="badge_number" required 
+                       placeholder="e.g., AMB001, FIRE001, POLICE002" 
+                       class="form-input {% if errors.badge_number %}input-error{% endif %}"
+                       value="{{ form_data.badge_number }}">
+                <small>Example: AMB001, FIRE001, POLICE001, VOL001</small>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address
+                    {% if errors.email %}<span class="error-text">{{ errors.email }}</span>{% endif %}
+                </label>
+                <input type="email" id="email" name="email"
+                       placeholder="your.email@department.com" 
+                       class="form-input {% if errors.email %}input-error{% endif %}"
+                       value="{{ form_data.email }}">
+                <small>Your registered email address (optional unless required by your organization)</small>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password *
+                    {% if errors.password %}<span class="error-text">{{ errors.password }}</span>{% endif %}
+                </label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="Enter your password" 
+                       class="form-input {% if errors.password %}input-error{% endif %}">
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-responder-login">
+                    Login to Portal
+                </button>
+            </div>
+
+            <div class="login-info">
+                <p><strong>ℹ️ Info:</strong> Use your unique badge number and credentials provided by your organization.</p>
+            </div>
+        </form>
+
+        <!-- Set password form: allow responders to set their own password with badge number -->
+        <form method="post" class="responder-set-password-form" id="responderSetPasswordForm" style="margin-top:20px;">
+            {% csrf_token %}
+            <input type="hidden" name="set_password" value="1">
+            <div class="form-group">
+                <label for="set_badge_number">Badge Number *</label>
+                <input type="text" id="set_badge_number" name="badge_number" required placeholder="Enter your badge number" class="form-input">
+            </div>
+            <div class="form-group">
+                <label for="new_password">New Password *</label>
+                <input type="password" id="new_password" name="new_password" required placeholder="Choose a password" class="form-input">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Set My Password</button>
+            </div>
+            <div class="form-group" style="margin-top:8px;">
+                <small>Setting a password here stores a responder-specific password tied to your badge number.</small>
+            </div>
+        </form>
+
+        <div class="credentials-info">
+            <h3>📝 Sample Credentials</h3>
+            <div class="credentials-grid">
+                <div class="credential-card">
+                    <h4>🚑 Ambulance/Medical</h4>
+                    <p><strong>Badge:</strong> AMB001<br><strong>User:</strong> dr_smith<br><strong>Pass:</strong> password123</p>
+                </div>
+                <div class="credential-card">
+                    <h4>🚒 Fire Department</h4>
+                    <p><strong>Badge:</strong> FIRE001<br><strong>User:</strong> ff_chief_brown<br><strong>Pass:</strong> password123</p>
+                </div>
+                <div class="credential-card">
+                    <h4>🚓 Police</h4>
+                    <p><strong>Badge:</strong> POLICE001<br><strong>User:</strong> officer_johnson<br><strong>Pass:</strong> password123</p>
+                </div>
+                <div class="credential-card">
+                    <h4>⚠️ HazMat Team</h4>
+                    <p><strong>Badge:</strong> HAZMAT001<br><strong>User:</strong> hazmat_rodriguez<br><strong>Pass:</strong> password123</p>
+                </div>
+                <div class="credential-card">
+                    <h4>🆘 Rescue Team</h4>
+                    <p><strong>Badge:</strong> RESCUE001<br><strong>User:</strong> rescue_anderson<br><strong>Pass:</strong> password123</p>
+                </div>
+                <div class="credential-card">
+                    <h4>👥 Volunteers</h4>
+                    <p><strong>Badge:</strong> VOL001<br><strong>User:</strong> volunteer_thomas<br><strong>Pass:</strong> password123</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="login-footer">
+            <p>Not a responder? </p>
+            <a href="{% url 'emergency_app:login' %}" class="btn-public-alert">
+                <span style="font-size: 18px; margin-right: 8px;">🚨</span>Report an Emergency
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.responder-login-container {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    padding: 20px;
+}
+
+.login-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.tab-link {
+    padding: 0.75rem 1.5rem;
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.tab-link:hover {
+    background: rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
+}
+
+.tab-link.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+.responder-login-box {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 40px;
+}
+
+.login-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.login-header h1 {
+    font-size: 2rem;
+    color: #1e3c72;
+    margin: 0 0 10px 0;
+}
+
+.login-header h2 {
+    font-size: 1.5rem;
+    color: #2c3e50;
+    margin: 0 0 10px 0;
+}
+
+.login-header p {
+    color: #7f8c8d;
+    margin: 0;
+}
+
+.responder-types-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.responder-type-option {
+    background: #f8f9fa;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.responder-type-option:hover {
+    border-color: #667eea;
+    background: #f0f3ff;
+    transform: translateY(-2px);
+}
+
+.responder-type-option.selected {
+    border-color: #667eea;
+    background: #e8ecff;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.responder-type-option .icon {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+}
+
+.responder-type-option .label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.form-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e0e0e0;
+    border-radius: 5px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-input.input-error {
+    border-color: #e74c3c;
+}
+
+.error-text {
+    color: #e74c3c;
+    font-size: 0.85rem;
+    margin-left: 5px;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 5px;
+    color: #7f8c8d;
+    font-size: 0.85rem;
+}
+
+.form-actions {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+.btn-responder-login {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-responder-login:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(30, 60, 114, 0.4);
+}
+
+.login-info {
+    background: #e8f5e9;
+    border-left: 4px solid #27ae60;
+    padding: 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: #1b5e20;
+    margin-bottom: 20px;
+}
+
+.login-info p {
+    margin: 0;
+}
+
+.credentials-info {
+    margin-top: 30px;
+    padding-top: 30px;
+    border-top: 2px solid #ecf0f1;
+}
+
+.credentials-info h3 {
+    text-align: center;
+    color: #2c3e50;
+    margin-bottom: 20px;
+}
+
+.credentials-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+}
+
+.credential-card {
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 5px;
+    padding: 15px;
+    font-size: 0.9rem;
+}
+
+.credential-card h4 {
+    margin: 0 0 10px 0;
+    color: #2c3e50;
+    font-size: 1rem;
+}
+
+.credential-card p {
+    margin: 0;
+    color: #555;
+    line-height: 1.6;
+}
+
+.alert {
+    padding: 12px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+.alert-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.alert-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.login-footer {
+    text-align: center;
+    color: #7f8c8d;
+    font-size: 14px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #ecf0f1;
+}
+
+.btn-public-alert {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);
+    margin-top: 12px;
+}
+
+.btn-public-alert:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(231, 76, 60, 0.5);
+    color: white;
+    text-decoration: none;
+}
+
+.login-footer a {
+    color: #667eea;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.login-footer a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .responder-types-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .responder-login-box {
+        padding: 25px;
+    }
+    
+    .credentials-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .responder-types-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .login-header h1 {
+        font-size: 1.5rem;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const typeOptions = document.querySelectorAll('.responder-type-option');
+    const responderTypeInput = document.getElementById('responder_type');
+
+    typeOptions.forEach(option => {
+        option.addEventListener('click', function() {
+            // Remove active class from all
+            typeOptions.forEach(opt => opt.classList.remove('selected'));
+            
+            // Add active class to clicked
+            this.classList.add('selected');
+            
+            // Set hidden input value
+            responderTypeInput.value = this.dataset.type;
+        });
+    });
+
+    // Login form submission validation
+    document.getElementById('responderLoginForm').addEventListener('submit', function(e) {
+        const badge = document.getElementById('badge_number').value.trim();
+        const password = document.getElementById('password').value.trim();
+        const type = responderTypeInput.value;
+
+        if (!type) {
+            e.preventDefault();
+            alert('Please select a responder type');
+            return false;
+        }
+
+        if (!badge || !password) {
+            e.preventDefault();
+            alert('Please fill in badge number and password');
+            return false;
+        }
+
+        return true;
+    });
+});
+</script>
+{% endblock %}

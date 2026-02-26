@@ -1,0 +1,267 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Statistics - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="statistics-container">
+    <div style="text-align:center;margin-bottom:40px;">
+        <h1 style="font-size:48px;color:#2c3e50;margin:0;">📊 System Statistics</h1>
+        <p style="font-size:18px;color:#7f8c8d;margin:10px 0 0 0;">Real-time emergency alert overview</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-box">
+            <h3>Total Alerts</h3>
+            <p id="total_alerts" class="stat-value">—</p>
+        </div>
+        <div class="stat-box">
+            <h3>Active Alerts</h3>
+            <p id="active_alerts" class="stat-value critical">—</p>
+        </div>
+        <div class="stat-box">
+            <h3>Resolved</h3>
+            <p id="resolved_alerts" class="stat-value success">—</p>
+        </div>
+        <div class="stat-box">
+            <h3>Pending</h3>
+            <p id="pending_alerts" class="stat-value warning">—</p>
+        </div>
+    </div>
+
+    <div class="priority-breakdown">
+        <h3>Priority Breakdown (Pie Chart)</h3>
+        <div class="chart-container">
+            <canvas id="priorityChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<style>
+.statistics-container {
+    padding: 40px 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+    background: #f8f9fa;
+    min-height: 100vh;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 25px;
+    margin: 40px 0;
+}
+
+.stat-box {
+    background: white;
+    padding: 30px 25px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    transition: all 0.3s ease;
+    border-top: 5px solid #667eea;
+}
+
+.stat-box:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.stat-box h3 {
+    color: #7f8c8d;
+    margin: 0 0 15px 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+}
+
+.stat-value {
+    font-size: 3.5rem;
+    font-weight: 900;
+    margin: 0;
+    color: #2c3e50;
+}
+}
+
+.stat-value.critical {
+    color: #e74c3c;
+}
+
+.stat-value.success {
+    color: #2ecc71;
+}
+
+.stat-value.warning {
+    color: #f39c12;
+}
+
+.priority-breakdown {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 50px 40px;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+    margin-top: 3rem;
+}
+
+.priority-breakdown h3 {
+    margin: 0 0 40px 0;
+    color: white;
+    font-size: 32px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    height: 550px;
+    background: white;
+    border-radius: 15px;
+    padding: 30px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+}
+</style>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+
+<script>
+// Chart.js instance
+let priorityChart = null;
+
+// Fetch live statistics and update DOM
+async function fetchStats() {
+    try {
+        const res = await fetch('/api/statistics/');
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        const total = data.total_alerts || 0;
+        document.getElementById('total_alerts').textContent = total;
+        document.getElementById('active_alerts').textContent = data.active_alerts || 0;
+        document.getElementById('resolved_alerts').textContent = data.resolved_alerts || 0;
+        document.getElementById('pending_alerts').textContent = data.pending_alerts || 0;
+
+        const breakdown = data.priority_breakdown || [];
+        
+        // Extract data for pie chart
+        const labels = [];
+        const counts = [];
+        const colors = {
+            'critical': '#D32F2F',
+            'high': '#F57C00',
+            'medium': '#0288D1',
+            'low': '#388E3C'
+        };
+        const backgroundColors = [];
+
+        breakdown.forEach(item => {
+            const priority = item.priority || 'unknown';
+            const count = item.count || 0;
+            labels.push(priority.charAt(0).toUpperCase() + priority.slice(1));
+            counts.push(count);
+            backgroundColors.push(colors[priority] || '#95a5a6');
+        });
+
+        if (breakdown.length === 0) {
+            document.getElementById('priorityChart').parentElement.innerHTML = '<div class="no-data">No priority data available</div>';
+            return;
+        }
+
+        // Create or update pie chart
+        const ctx = document.getElementById('priorityChart');
+        
+        if (priorityChart) {
+            priorityChart.destroy();
+        }
+
+        priorityChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: counts,
+                    backgroundColor: backgroundColors,
+                    borderColor: '#fff',
+                    borderWidth: 5,
+                    hoverBorderColor: '#2c3e50',
+                    hoverBorderWidth: 6,
+                    hoverOffset: 15
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                layout: {
+                    padding: 30
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            font: {
+                                size: 16,
+                                weight: '700',
+                                family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
+                            },
+                            padding: 25,
+                            color: '#2c3e50',
+                            boxWidth: 20,
+                            boxHeight: 20,
+                            generateLabels: function(chart) {
+                                const data = chart.data;
+                                const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                return data.labels.map((label, i) => {
+                                    const value = data.datasets[0].data[i];
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return {
+                                        text: `${label}: ${value} (${percentage}%)`,
+                                        fillStyle: data.datasets[0].backgroundColor[i],
+                                        hidden: false,
+                                        index: i
+                                    };
+                                });
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(44, 62, 80, 0.9)',
+                        padding: 18,
+                        titleFont: { size: 16, weight: 'bold' },
+                        bodyFont: { size: 14 },
+                        cornerRadius: 8,
+                        displayColors: true,
+                        borderColor: '#fff',
+                        borderWidth: 2,
+                        callbacks: {
+                            label: function(context) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const value = context.parsed;
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return `  ${value} alerts (${percentage}%)`;
+                            },
+                            afterLabel: function(context) {
+                                return '  Click for details';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+    } catch (err) {
+        console.error('Failed to load statistics', err);
+        const container = document.getElementById('priorityChart').parentElement;
+        container.innerHTML = '<div class="error">Failed to load statistics</div>';
+    }
+}
+
+// Initial fetch and periodic refresh
+fetchStats();
+setInterval(fetchStats, 30000); // refresh every 30s
+</script>
+{% endblock %}

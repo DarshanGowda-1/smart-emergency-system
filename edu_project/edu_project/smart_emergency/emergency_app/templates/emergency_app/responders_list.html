@@ -1,0 +1,208 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Responders - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="responders-container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <h2 style="margin:0;">Emergency Responders</h2>
+        <a href="{% url 'emergency_app:create_responder' %}" class="btn btn-primary" style="padding:10px 20px;text-decoration:none;">
+            + Create New Responder
+        </a>
+    </div>
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="filters-section">
+        <form method="get" class="filter-form">
+            <select name="type" class="filter-select">
+                <option value="">All Types</option>
+                <option value="fire">Fire Department</option>
+                <option value="ambulance">Ambulance</option>
+                <option value="police">Police</option>
+                <option value="hazmat">HazMat Team</option>
+            </select>
+
+            <select name="availability" class="filter-select">
+                <option value="">All</option>
+                <option value="available">Available Only</option>
+                <option value="busy">Busy Only</option>
+            </select>
+
+            <button type="submit" class="btn btn-primary">Filter</button>
+        </form>
+    </div>
+
+    {% if responders %}
+        <div class="responders-grid" id="respondersGrid">
+            {% for responder in responders %}
+                <div class="responder-card">
+                    <div class="responder-header">
+                        <h3>{{ responder.user.get_full_name }}</h3>
+                        <span class="responder-type">{{ responder.get_responder_type_display }}</span>
+                    </div>
+                    
+                    <div class="responder-details">
+                        <p><strong>Badge:</strong> {{ responder.badge_number }}</p>
+                        <p><strong>Username:</strong> {{ responder.user.username }}</p>
+                        <p><strong>Phone:</strong> <a href="tel:{{ responder.phone }}">{{ responder.phone }}</a></p>
+                        <p><strong>Email:</strong> <a href="mailto:{{ responder.user.email }}">{{ responder.user.email }}</a></p>
+                        {% if show_default_password %}
+                            <p><strong>Default Password:</strong> {{ default_responder_password }}</p>
+                        {% endif %}
+                        <p><strong>Station:</strong> {{ responder.station }}</p>
+                        <p><strong>Coordinates:</strong> {% if responder.latitude and responder.longitude %}{{ responder.latitude }}, {{ responder.longitude }}{% else %}—{% endif %}</p>
+                        <p><strong>Status:</strong> 
+                            <span class="availability-badge {% if responder.is_available %}available{% else %}busy{% endif %}">
+                                {% if responder.is_available %}Available{% else %}Busy{% endif %}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="no-results">
+            <p>No responders found matching your criteria.</p>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+.responders-container {
+    padding: 2rem;
+}
+
+.responders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin-top: 2rem;
+}
+
+.responder-card {
+    background: white;
+    border-left: 4px solid #3498db;
+    padding: 1.5rem;
+    border-radius: 4px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.responder-header {
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 1rem;
+}
+
+.responder-header h3 {
+    margin: 0 0 0.5rem 0;
+    color: #2c3e50;
+}
+
+.responder-type {
+    display: inline-block;
+    background: #3498db;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+}
+
+.responder-details p {
+    margin: 0.75rem 0;
+    color: #555;
+}
+
+.responder-details a {
+    color: #e74c3c;
+    text-decoration: none;
+}
+
+.responder-details a:hover {
+    text-decoration: underline;
+}
+
+.availability-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.availability-badge.available {
+    background: #d4edda;
+    color: #155724;
+}
+
+.availability-badge.busy {
+    background: #f8d7da;
+    color: #721c24;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // WebSocket helper with exponential backoff reconnect
+    function createReconnectingSocket(url, onMessage) {
+        let socket = null;
+        let retry = 0;
+        function connect() {
+            socket = new WebSocket(url);
+            socket.onopen = () => { retry = 0; console.info('WS connected', url); };
+            socket.onmessage = (e) => { try { onMessage(e); } catch (err) { console.error(err); } };
+            socket.onclose = () => {
+                retry++;
+                const timeout = Math.min(30000, 1000 * Math.pow(2, retry));
+                console.info('WS closed, reconnecting in', timeout);
+                setTimeout(connect, timeout);
+            };
+            socket.onerror = (err) => { console.error('WS error', err); socket.close(); };
+            return socket;
+        }
+        connect();
+        return () => { if (socket) socket.close(); };
+    }
+
+    (function() {
+        const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        const socketUrl = wsScheme + '://' + window.location.host + '/ws/alerts/';
+        function onMessage(e) {
+            try {
+                // When an alert arrives, refresh responders via API
+                fetch('{% url "emergency_app:api_responders" %}')
+                    .then(r => r.json())
+                    .then(data => {
+                        const grid = document.getElementById('respondersGrid');
+                        if (!grid) return;
+                        grid.innerHTML = '';
+                        data.forEach(r => {
+                            const card = document.createElement('div');
+                            card.className = 'responder-card';
+                            card.innerHTML = `
+                                <div class="responder-header">
+                                    <h3>${r.name}</h3>
+                                    <span class="responder-type">${r.type || ''}</span>
+                                </div>
+                                <div class="responder-details">
+                                    <p><strong>Phone:</strong> ${r.phone || '—'}</p>
+                                    <p><strong>Email:</strong> ${r.email ? ('<a href="mailto:' + r.email + '">' + r.email + '</a>') : '—'}</p>
+                                    <p><strong>Status:</strong> <span class="availability-badge ${r.is_available ? 'available' : 'busy'}">${r.is_available ? 'Available' : 'Busy'}</span></p>
+                                    <p><strong>Coordinates:</strong> ${r.location ? (r.location.latitude + ', ' + r.location.longitude) : '—'}</p>
+                                </div>
+                            `;
+                            grid.appendChild(card);
+                        });
+                    })
+                    .catch(err => console.error('Failed to refresh responders', err));
+            } catch (err) { console.error('WS msg parse', err); }
+        }
+
+        createReconnectingSocket(socketUrl, onMessage);
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+Django>=4.2,<7
+channels>=4.3
+asgiref>=3.9
+# SMS/Messaging
+twilio>=8.10.0
+# Optional for production
+channels-redis>=4.0

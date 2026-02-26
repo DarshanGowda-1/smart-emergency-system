@@ -1,0 +1,154 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Alerts - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="alerts-list-container">
+    <h2>Emergency Alerts</h2>
+    <!-- Styles moved to static/emergency_app/style.css for permanence -->
+    
+    <!-- Filter Section -->
+    <div class="filters-section">
+        <form method="get" class="filter-form">
+            <input type="text" name="search" placeholder="Search alerts..." value="{{ request.GET.search }}" class="search-input">
+            
+            <select name="status" class="filter-select">
+                <option value="">All Status</option>
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            
+            <select name="priority" class="filter-select">
+                <option value="">All Priorities</option>
+                {% for value, label in priority_choices %}
+                    <option value="{{ value }}" {% if request.GET.priority == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a href="{% url 'emergency_app:create_alert' %}" class="btn btn-secondary">Create Alert</a>
+        </form>
+    </div>
+
+    <!-- Alerts Grid -->
+    <!-- Alerts Table -->
+    {% if alerts %}
+        <table class="alerts-table full-width">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Location</th>
+                    <th>Coordinates</th>
+                    <th>Contact</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="alertsTableBody">
+                {% for alert in alerts %}
+                    <tr class="alert-row priority-{{ alert.priority }}" data-alert-id="{{ alert.id }}">
+                        <td>#{{ alert.id }}</td>
+                        <td class="alert-title">{{ alert.title }}</td>
+                        <td>
+                            {% if alert.alert_type == 'medical' %}🏥{% elif alert.alert_type == 'fire' %}🔥{% elif alert.alert_type == 'accident' %}🚗{% elif alert.alert_type == 'crime' %}🚨{% elif alert.alert_type == 'hazmat' %}⚠️{% else %}❓{% endif %}
+                            {{ alert.get_alert_type_display }}
+                        </td>
+                        <td class="alert-desc">{{ alert.description|truncatewords:12 }}</td>
+                        <td>
+                            <span class="priority-badge priority-{{ alert.priority }}">{{ alert.get_priority_display }}</span>
+                        </td>
+                        <td>
+                            <span class="status-badge status-{{ alert.status }}">{{ alert.get_status_display }}</span>
+                        </td>
+                        <td>{{ alert.location }}</td>
+                        <td>{% if alert.latitude and alert.longitude %}{{ alert.latitude }}, {{ alert.longitude }}{% else %}—{% endif %}</td>
+                        <td>
+                            {% if alert.phone_contact %}
+                                <a href="tel:{{ alert.phone_contact }}">{{ alert.phone_contact }}</a>
+                            {% elif alert.email_contact %}
+                                <a href="mailto:{{ alert.email_contact }}">{{ alert.email_contact }}</a>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td class="time">{{ alert.created_at|date:"M d, H:i" }}</td>
+                        <td><a href="{% url 'emergency_app:alert_detail' alert.pk %}" class="btn-small">View</a></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="pagination">
+            {% if page_obj.has_previous %}
+                <a href="?page=1">First</a>
+                <a href="?page={{ page_obj.previous_page_number }}">Previous</a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="current">{{ num }}</span>
+                {% else %}
+                    <a href="?page={{ num }}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}">Next</a>
+                <a href="?page={{ page_obj.paginator.num_pages }}">Last</a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <script>
+        (function(){
+            const tbody = document.getElementById('alertsTableBody');
+            if (!tbody) return;
+            const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            try {
+                const socket = new WebSocket(wsScheme + '://' + window.location.host + '/ws/alerts/');
+                socket.onmessage = function(e) {
+                    try {
+                        const msg = JSON.parse(e.data);
+                        const payload = msg && msg.alert ? msg.alert : msg;
+                        if (payload.type === 'created' && payload.alert) {
+                            const a = payload.alert;
+                            const tr = document.createElement('tr');
+                            tr.className = `alert-row priority-${a.priority}`;
+                            tr.setAttribute('data-alert-id', a.id);
+                            const emojiMap = {medical:'🏥',fire:'🔥',accident:'🚗',crime:'🚨',hazmat:'⚠️',other:'❓'};
+                            const emoji = emojiMap[a.alert_type] || '';
+                            const coords = (a.latitude && a.longitude) ? `${a.latitude}, ${a.longitude}` : '—';
+                            const contact = a.phone_contact ? `<a href="tel:${a.phone_contact}">${a.phone_contact}</a>` : (a.email_contact ? `<a href="mailto:${a.email_contact}">${a.email_contact}</a>` : '—');
+                            const time = a.created_at ? new Date(a.created_at).toLocaleString() : '';
+                            const desc = a.description ? (a.description.length > 120 ? a.description.slice(0,117)+'...' : a.description) : '';
+                            tr.innerHTML = `
+                                <td>#${a.id}</td>
+                                <td class="alert-title">${a.title}</td>
+                                <td>${emoji} ${a.alert_type || ''}</td>
+                                <td class="alert-desc">${desc}</td>
+                                <td><span class="priority-badge priority-${a.priority}">${a.priority}</span></td>
+                                <td><span class="status-badge status-${a.status}">${a.status}</span></td>
+                                <td>${a.location || ''}</td>
+                                <td>${coords}</td>
+                                <td>${contact}</td>
+                                <td class="time">${time}</td>
+                                <td><a href="/alert/${a.id}/" class="btn-small">View</a></td>
+                            `;
+                            tbody.insertBefore(tr, tbody.firstChild);
+                        }
+                    } catch (err) {
+                        console.error('Invalid WS message', err);
+                    }
+                };
+            } catch (err) { console.error('Failed to open WS', err); }
+        })();
+    </script>
+
+{% endblock %}
+

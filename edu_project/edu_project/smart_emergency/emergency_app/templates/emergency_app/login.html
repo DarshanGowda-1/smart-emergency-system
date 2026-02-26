@@ -1,0 +1,321 @@
+{% extends "emergency_app/base.html" %}
+{% load static %}
+
+{% block title %}Login - Smart Emergency{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-box">
+        <div class="login-header">
+            <h1>🚨 Emergency Alert System</h1>
+            <h2>Quick Login</h2>
+            <p>Enter your information to create emergency alerts</p>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" class="login-form" id="loginForm">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="name">Full Name *
+                    {% if errors.name %}<span class="error-text">{{ errors.name }}</span>{% endif %}
+                </label>
+                <input type="text" id="name" name="name" required 
+                       placeholder="Enter your full name" 
+                       class="form-input {% if errors.name %}input-error{% endif %}"
+                       value="{{ form_data.name }}">
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address *
+                    {% if errors.email %}<span class="error-text">{{ errors.email }}</span>{% endif %}
+                </label>
+                <input type="email" id="email" name="email" required 
+                       placeholder="your.email@example.com" 
+                       class="form-input {% if errors.email %}input-error{% endif %}"
+                       value="{{ form_data.email }}">
+                <small>We'll use this email to contact you about your alerts</small>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Phone Number (Optional)
+                    {% if errors.phone %}<span class="error-text">{{ errors.phone }}</span>{% endif %}
+                </label>
+                <input type="tel" id="phone" name="phone" 
+                       placeholder="e.g., +1-234-567-8900 or (234) 567-8900" 
+                       class="form-input {% if errors.phone %}input-error{% endif %}"
+                       value="{{ form_data.phone }}">
+                <small>Format: +1-234-567-8900 or (234) 567-8900</small>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password *
+                    {% if errors.password %}<span class="error-text">{{ errors.password }}</span>{% endif %}
+                </label>
+                <input type="password" id="password" name="password" required 
+                       placeholder="Enter a password" 
+                       class="form-input {% if errors.password %}input-error{% endif %}">
+                <small>For security purposes</small>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-login">
+                    Login & Continue
+                </button>
+            </div>
+
+            <div class="login-info">
+                <p><strong>ℹ️ Info:</strong> Your name and email will be automatically filled in the alert form after login.</p>
+            </div>
+        </form>
+
+        <div class="login-footer">
+            <p>This is a quick login for reporting emergencies. No account needed!</p>
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid #ecf0f1;">
+                <p style="font-size: 14px; color: #666; margin-bottom: 10px;">👮 Are you an emergency responder?</p>
+                <a href="{% url 'emergency_app:responders_list' %}" class="btn-responder-portal">
+                    <span style="font-size: 18px; margin-right: 8px;">👮</span>Responder Portal
+                </a>
+                <p style="font-size:12px;color:#888;margin-top:6px;">(Responder login has been moved to the Responders page)</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.login-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px;
+}
+
+.login-box {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 450px;
+    padding: 40px;
+}
+
+.login-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.login-header h1 {
+    font-size: 28px;
+    color: #ff6b6b;
+    margin: 0 0 10px 0;
+}
+
+.login-header h2 {
+    font-size: 24px;
+    color: #333;
+    margin: 0 0 10px 0;
+}
+
+.login-header p {
+    color: #666;
+    margin: 0;
+}
+
+.login-form {
+    margin-bottom: 20px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: #333;
+    font-size: 14px;
+}
+
+.form-group label .error-text {
+    color: #ff6b6b;
+    font-size: 12px;
+    margin-left: 5px;
+}
+
+.form-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e0e0e0;
+    border-radius: 5px;
+    font-size: 14px;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-input.input-error {
+    border-color: #ff6b6b;
+}
+
+.form-input.input-error:focus {
+    box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+}
+
+.form-group small {
+    display: block;
+    margin-top: 5px;
+    color: #999;
+    font-size: 12px;
+}
+
+.form-actions {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+.btn-login {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-login:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-login:active {
+    transform: translateY(0);
+}
+
+.login-info {
+    background: #f0f7ff;
+    border-left: 4px solid #667eea;
+    padding: 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: #333;
+}
+
+.login-info p {
+    margin: 0;
+}
+
+.login-footer {
+    text-align: center;
+    color: #999;
+    font-size: 12px;
+    margin-top: 20px;
+}
+
+.btn-responder-portal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.btn-responder-portal:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.5);
+    color: white;
+    text-decoration: none;
+}
+
+.alert {
+    padding: 12px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+.alert-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.alert-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.alert-info {
+    background: #d1ecf1;
+    color: #0c5460;
+    border: 1px solid #bee5eb;
+}
+
+@media (max-width: 600px) {
+    .login-box {
+        padding: 25px;
+    }
+    
+    .login-header h1 {
+        font-size: 24px;
+    }
+    
+    .login-header h2 {
+        font-size: 20px;
+    }
+}
+</style>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+    // Simple validation
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    if (!name || !email || !password) {
+        e.preventDefault();
+        alert('Please fill in all fields');
+        return false;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        e.preventDefault();
+        alert('Please enter a valid email address');
+        return false;
+    }
+
+    return true;
+});
+</script>
+{% endblock %}
